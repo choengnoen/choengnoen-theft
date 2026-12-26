@@ -1255,7 +1255,7 @@ tr.route-editable:hover td{background:var(--amber-glow)}
 </style>
 
 <script src="emoji-img.js" defer></script>
-<script src="modal-standard.js" defer></script><script src="req-star.js" defer></script><script src="name-title.js?v=20261226b" defer></script>
+<script src="modal-standard.js" defer></script><script src="req-star.js" defer></script><script src="name-title.js?v=20261226b" defer></script><script src="print-picker.js?v=20261226" defer></script>
 <body>
 <div class="page-loading-overlay" id="pageLoadingOverlay">
   <div class="page-loading-box">
@@ -6029,7 +6029,75 @@ function closeExportMenu(){
   const m = document.getElementById('exportMenu');
   if (m) { m.style.display = 'none'; m.innerHTML = ''; }
 }
+/* ============ เลือกข้อมูลที่จะพิมพ์ (หน้าต่างอยู่ใน print-picker.js) ============ */
+function openPrintPicker(){
+  if (!records.length) { showToast('ไม่มีเคสให้พิมพ์'); return; }
+  const seqMap = computeSeqMap(), D = s => s ? formatThaiDate(s) : '';
+  const scopes = [{ k: 'all', label: 'ทั้งหมด', n: records.length }];
+  if (hasListFilters()) scopes.unshift({ k: 'filtered', label: 'ตามตัวกรอง', n: getListRecords('filtered').length, desc: describeListFilters().join(' · ') });
+  // ราคา: ใช้ค่าที่บันทึกในเคสก่อน ไม่มีจึงเทียบราคากลางล่าสุด (หลักเดียวกับชีตรายการทรัพย์สินใน Excel)
+  const itemRow = it => {
+    const q = Number(String(it.qty).replace(/,/g, '')), has = it.qty !== '' && it.qty != null && isFinite(q);
+    let unit = it.unitPrice != null ? it.unitPrice : null, line = it.price != null ? it.price : null;
+    if (unit == null && line == null) { const m = findMaterialPriceMatch(it.name); if (m) unit = m.price; }
+    if (unit == null && line != null && has && q) unit = line / q;
+    if (line == null && unit != null && has) line = q * unit;
+    return [it.name, has ? q.toLocaleString('th-TH', { maximumFractionDigits: 3 }) : it.qty, it.unit, unit, line];
+  };
+  PrintPicker.open({
+    sys: 'theft', unit: 'เคส', scopes,
+    title: 'รายงานงานโจรกรรม หมวดทางหลวงเชิงเนิน',
+    foot: 'ข้อมูลจากระบบงานโจรกรรม หมวดทางหลวงเชิงเนิน — มูลค่าความเสียหายไม่รวมค่าแรง/ค่าเครื่องจักร',
+    fileName: () => 'รายงานโจรกรรม_' + new Date().toLocaleDateString('sv-SE'),
+    rows: k => getListRecords(k).slice().sort((a, b) => (b.dateIncident || '').localeCompare(a.dateIncident || '')),
+    no: r => (r.fiscalYear || '') + '-' + (seqMap[r.id] || ''),
+    legacy: k => runExport('pdf', k),
+    tiles: rows => { const s = summarizeRows(rows); return [[s.total.toLocaleString('th-TH'), 'คดีทั้งหมด'], [formatMoney(s.value), 'มูลค่าความเสียหาย (บาท)'], [s.closed.toLocaleString('th-TH'), 'ปิดคดีแล้ว'], [s.open.toLocaleString('th-TH'), 'ยังไม่ปิดคดี'], [s.arrest.toLocaleString('th-TH'), 'รอสอบปากคำ']]; },
+    items: r => ({ rows: (r.items || []).map(itemRow), sums: [['รวมมูลค่าความเสียหาย', caseMoney(r).total]] }),
+    groups: [
+      { name: 'เหตุการณ์และสถานที่', fields: [
+        { k: 'date', label: 'วันที่เกิดเหตุ', w: 19, t: 1, hd: 1, a: 'c', get: r => D(r.dateFound || r.dateIncident) },
+        { k: 'time', label: 'เวลา', w: 13, hd: 1, a: 'c', pre: 'เวลา ', get: r => TIME24.show(r.time || '') },
+        { k: 'hw', label: 'ทล.', w: 12, t: 1, hd: 1, a: 'c', pre: 'ทล.', get: r => r.highway },
+        { k: 'section', label: 'ตอน', w: 28, t: 1, hd: 1, get: r => r.section },
+        { k: 'km', label: 'กม.', w: 17, t: 1, hd: 1, a: 'c', pre: 'กม.', get: r => formatKm(r.km) },
+        { k: 'side', label: 'ด้าน', w: 16, hd: 1, get: r => r.side },
+        { k: 'location', label: 'บริเวณ', w: 30, t: 1, get: r => r.location },
+        { k: 'moo', label: 'หมู่ที่', w: 13, a: 'c', get: r => r.moo },
+        { k: 'tambon', label: 'ตำบล', w: 20, get: r => r.tambon },
+        { k: 'amphoe', label: 'อำเภอ', w: 22, get: r => r.amphoe },
+        { k: 'changwat', label: 'จังหวัด', w: 16, get: r => r.changwat } ] },
+      { name: 'การแจ้งความ', fields: [
+        { k: 'police', label: 'สภ.', w: 22, t: 1, get: r => r.policeStation },
+        { k: 'caseNo', label: 'เลขรับแจ้ง', w: 34, t: 1, get: r => policeCaseNo(r) },
+        { k: 'reported', label: 'วันที่แจ้ง', w: 19, a: 'c', get: r => D(r.reportedDate) },
+        { k: 'officer', label: 'ผู้ลงบันทึก', w: 34, get: r => r.policeOfficer },
+        { k: 'officerTel', label: 'เบอร์โทรตำรวจ', w: 23, a: 'c', get: r => r.policePhone },
+        { k: 'suspect', label: 'ผู้ต้องสงสัย', w: 26, t: 1, get: r => [r.suspectStatus, r.suspectName].filter(Boolean).join(' · ') } ] },
+      { name: 'การมอบหมาย', fields: [
+        { k: 'asgBy', label: 'มอบโดย', w: 32, get: r => r.assignedBy },
+        { k: 'asgNo', label: 'หนังสือเลขที่', w: 30, get: r => r.assignLetterNo },
+        { k: 'asgDate', label: 'ลงวันที่', w: 19, a: 'c', get: r => D(r.assignDate) },
+        { k: 'asgTo', label: 'มอบให้', w: 32, get: r => r.assignedToName },
+        { k: 'asgPos', label: 'ตำแหน่ง', w: 28, get: r => r.assignedToPosition },
+        { k: 'asgTel', label: 'เบอร์โทรผู้รับมอบ', w: 23, a: 'c', get: r => r.assignedToPhone } ] },
+      { name: 'ทรัพย์สิน', fields: [
+        { k: 'total', label: 'มูลค่า (บาท)', w: 22, t: 1, a: 'r', get: r => formatMoney(caseMoney(r).total), sum: r => caseMoney(r).total },
+        { k: 'items', label: 'รายการทรัพย์สิน' },
+        { k: 'itemPrice', label: 'ราคาแต่ละรายการ', needs: 'items' } ] },
+      { name: 'การติดตามผล', fields: [
+        { k: 'status', label: 'สถานะคดี', w: 34, t: 1, hd: 1, get: r => r.status, tone: r => r.status === 'ปิดคดี' ? 'ok' : (r.status === 'จับกุมผู้ต้องหาได้' || r.status === 'อยู่ระหว่างสอบสวน') ? 'mid' : 'bad' },
+        { k: 'ref', label: 'หนังสือส่งแขวง', w: 34, get: r => r.referenceNo },
+        { k: 'sent', label: 'วันที่ส่งแขวง', w: 19, a: 'c', get: r => D(r.sentToDistrictDate) },
+        { k: 'interro', label: 'สอบปากคำ', w: 34, get: r => (r.interrogations || []).map(it => (it.date ? formatThaiDate(it.date) : '') + (it.note ? ' (' + it.note + ')' : '')).join('; ') },
+        { k: 'closed', label: 'วันที่ปิดคดี', w: 19, a: 'c', get: r => D(r.closedDate) },
+        { k: 'by', label: 'ผู้บันทึก', w: 32, get: r => r.recordedBy },
+        { k: 'note', label: 'หมายเหตุ', w: 40, full: 1, get: r => r.note } ] }
+    ]
+  });
+}
 function openExportMenu(kind){
+  if (kind === 'pdf' && window.PrintPicker) { closeExportMenu(); openPrintPicker(); return; }
   if (!hasListFilters()) { runExport(kind, 'all'); return; }
   const menu = document.getElementById('exportMenu');
   const nFiltered = getListRecords('filtered').length;
