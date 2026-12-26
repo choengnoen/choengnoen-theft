@@ -215,7 +215,7 @@ h1,h2,h3,.display{font-family:'Kanit',sans-serif;font-weight:700}
 .grid-4>.span-3{grid-column:span 3}
 .grid.sec-sub{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
 @media(max-width:720px){.grid-4>.span-2,.grid-4>.span-3{grid-column:auto}}
-@media(min-width:721px){.grid-4.pol-row{grid-template-columns:1fr 1fr 1.7fr 1fr}}   /* ช่องตำรวจมีคำนำหน้า/ยศ + ชื่อ จึงกว้างกว่าช่องอื่น */
+@media(min-width:721px){.pol-field{--nt-w:132px}}
 .field .combo{width:100%;position:relative}
 .field input[type=date]{min-width:0;max-width:100%;inline-size:100%}
 .field input:focus,.field select:focus,.field textarea:focus{
@@ -1255,7 +1255,7 @@ tr.route-editable:hover td{background:var(--amber-glow)}
 </style>
 
 <script src="emoji-img.js" defer></script>
-<script src="modal-standard.js" defer></script><script src="req-star.js" defer></script><script src="name-title.js?v=20261226" defer></script>
+<script src="modal-standard.js" defer></script><script src="req-star.js" defer></script><script src="name-title.js?v=20261226b" defer></script>
 <body>
 <div class="page-loading-overlay" id="pageLoadingOverlay">
   <div class="page-loading-box">
@@ -1425,33 +1425,33 @@ tr.route-editable:hover td{background:var(--amber-glow)}
 
     <div class="card" id="fsec3">
       <div class="section-title"><span class="num">3</span> การมอบหมายแจ้งความ</div>
-      <div class="grid grid-3">
-        <div class="field">
+      <div class="grid grid-3 nt-row">
+        <div class="field n5">
           <label>มอบโดย</label>
           <input type="text" id="f_assignedBy" value="แขวงทางหลวงระยอง">
         </div>
-        <div class="field">
+        <div class="field n4">
           <label>หนังสือเลขที่</label>
           <input type="text" id="f_assignLetterNo" value="ที่ คค 06087/ส.3/">
         </div>
-        <div class="field">
+        <div class="field n3">
           <label>ลงวันที่</label>
           <input type="date" id="f_assignDate">
         </div>
       </div>
-      <div class="grid grid-3" style="margin-top:12px">
-        <div class="field">
+      <div class="grid grid-3 nt-row" style="margin-top:12px">
+        <div class="field n5">
           <label>มอบให้ (ชื่อ-นามสกุล)</label>
           <div class="combo">
             <input type="text" id="f_assignedToName" placeholder="พิมพ์ หรือเลือกจากรายชื่อ" autocomplete="off">
             <div class="it-dd" id="assignedToDd" style="display:none"></div>
           </div>
         </div>
-        <div class="field">
+        <div class="field n4">
           <label>ตำแหน่ง</label>
           <input type="text" id="f_assignedToPosition">
         </div>
-        <div class="field">
+        <div class="field n3">
           <label>เบอร์โทร</label>
           <input type="text" id="f_assignedToPhone">
         </div>
@@ -1461,26 +1461,28 @@ tr.route-editable:hover td{background:var(--amber-glow)}
     <div class="card" id="fsec4">
       <div class="section-title"><span class="num">4</span> การแจ้งความและผู้ต้องสงสัย</div>
 
-      <div class="grid grid-4 pol-row">
-        <div class="field">
+      <div class="grid grid-4 nt-row">
+        <div class="field n5">
           <label>เลขรับแจ้งความ</label>
           <input type="text" id="f_reportLetterNo" placeholder="เช่น CC70129256914294B">
         </div>
-        <div class="field">
+        <div class="field n4">
           <label>แจ้งความเมื่อวันที่</label>
           <input type="date" id="f_reportedDate">
         </div>
-        <div class="field">
+        </div>
+        <div class="grid grid-4 nt-row" style="margin-top:12px">
+        <div class="field n9 pol-field">
           <label>ตำรวจที่ลงบันทึกประจำวัน (ชื่อ-ตำแหน่ง)</label>
           <input type="text" id="f_policeOfficer">
         </div>
-        <div class="field">
+        <div class="field n3">
           <label>เบอร์โทรติดต่อ</label>
           <input type="text" id="f_policePhone">
         </div>
       </div>
-      <div class="grid grid-4 sec-sub">
-        <div class="field">
+      <div class="grid grid-4 sec-sub nt-row">
+        <div class="field n5">
           <label>กรณีพบผู้ต้องสงสัย</label>
           <select id="f_suspectStatus">
             <option value="">— ยังไม่ระบุ —</option>
@@ -1488,7 +1490,7 @@ tr.route-editable:hover td{background:var(--amber-glow)}
             <option value="ไม่พบ">ไม่พบ</option>
           </select>
         </div>
-        <div class="field span-3" id="f_suspectNameWrap" style="display:none">
+        <div class="field n7" id="f_suspectNameWrap" style="display:none">
           <label>ชื่อ-นามสกุลผู้ต้องสงสัย</label>
           <input type="text" id="f_suspectName">
         </div>
