@@ -965,6 +965,8 @@ input.dq-bad{border-color:var(--rust)!important;background:var(--rust-bg)}
 .dsel-menu{position:absolute;left:0;top:calc(100% + 4px);min-width:100%;width:max-content;max-width:min(420px,92vw);background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px -10px rgba(0,0,0,.25);z-index:60;max-height:280px;overflow:auto}
 .dsel.dsel-up .dsel-menu{top:auto;bottom:calc(100% + 4px)}
 .dsel-item{justify-content:space-between}
+.unit-combo .it-unit{width:100%;padding-right:24px;text-overflow:ellipsis}
+.unit-combo .dsel-caret{position:absolute;right:0;top:0;bottom:0;width:26px;display:grid;place-items:center;cursor:pointer}
 .dsel-item.sel{font-weight:600}
 .dsel-tick{color:var(--amber);font-size:13px;margin-left:12px}
 .dsel.it-preset{width:190px;padding:0;border:0;border-radius:0;background:none}
@@ -3304,9 +3306,7 @@ function addItemRow(data){
     <div class="field"><label class="item-col-label">จำนวน</label>
       <div class="qty-step"><button type="button" class="qs-dec" tabindex="-1" title="ลด">−</button><input type="text" class="it-qty" inputmode="decimal" value="${escapeHtml(data.qty)}"><button type="button" class="qs-inc" tabindex="-1" title="เพิ่ม">+</button></div></div>
     <div class="field"><label class="item-col-label">หน่วย</label>
-      <select class="it-unit">
-        ${itemUnitOptions(data.unit)}
-      </select></div>
+      <input type="text" class="it-unit" maxlength="30" autocomplete="off" placeholder="หน่วย" value="${escapeHtml(data.unit || '')}"></div>
     <div class="field"><label class="item-col-label">ราคา/หน่วย</label>
       <input type="text" class="it-unitprice" value="${escapeHtml(formatThousands(data.unitPrice ?? ''))}"></div>
     <div class="field"><label class="item-col-label">เป็นเงิน (บาท)</label>
@@ -3325,11 +3325,12 @@ function addItemRow(data){
   nameInput.addEventListener('input', () => markNonAssetCost(row));
   // พิมพ์ชื่อเองเสร็จ (ออกจากช่อง) และยังไม่ได้เลือกหน่วย → เติมหน่วยจากราคากลางให้
   nameInput.addEventListener('change', () => {
-    const sel = row.querySelector('select.it-unit');
-    if (sel.value) return;
+    const unitInput = row.querySelector('.it-unit');
+    if (unitInput.value.trim()) return;
     const u = guessItemUnit(nameInput.value);
-    if (u) { sel.innerHTML = itemUnitOptions(u); }
+    if (u) unitInput.value = u;
   });
+  enhanceUnitInput(row.querySelector('.it-unit'));
   autoResizeName();
   markNonAssetCost(row);
   row.querySelector('.del-item').addEventListener('click', () => {
@@ -3398,7 +3399,7 @@ function collectItems(){
   rows.forEach(row => {
     const name = row.querySelector('.it-name').value.trim();
     const qty = row.querySelector('.it-qty').value.trim();
-    const unit = row.querySelector('select.it-unit').value;   // ต้องระบุ select — กล่องตกแต่ง (.dsel) ก็มี class it-unit และอยู่ก่อน
+    const unit = row.querySelector('.it-unit').value.trim();
     const unitPriceRaw = row.querySelector('.it-unitprice').value.trim();
     const unitPrice = unitPriceRaw === '' ? null : parseFloat(unitPriceRaw.replace(/,/g,''));
     const priceRaw = row.querySelector('.it-price').value.trim();
@@ -3456,13 +3457,51 @@ function populateMaterialCategorySelect(){
 }
 /* ===== ช่องกรอกรายการทรัพย์สินเสียหาย: ค้นหาจากรายการมาตรฐานแล้วเพิ่ม / ดึงชุดวัสดุ / พิมพ์เอง ===== */
 const ITEM_UNITS = ["ชุด","ต้น","อัน","แผ่น","ตัว","เมตร","ม.","จุด","แห่ง","ผืน","ท่อน","ฐาน","รายการ"];
-// ตัวเลือกหน่วย — ถ้าหน่วยของรายการมาตรฐาน/เคสเดิมไม่อยู่ในรายการมาตรฐาน (เช่น "ถุง") ให้เพิ่มเป็นตัวเลือกด้วย ไม่งั้นหน่วยจะกลายเป็น "ชุด"
-// หน่วยว่าง (เคสเก่า/รายการที่พิมพ์เอง) → แสดง "— เลือก —" และบังคับเลือกก่อนบันทึก แทนที่จะกลายเป็น "ชุด" เงียบ ๆ
-function itemUnitOptions(selected){
-  const units = ITEM_UNITS.slice();
-  if (selected && !units.includes(selected)) units.push(selected);
-  return `<option value="" ${selected ? '' : 'selected'}>— เลือก —</option>`
-    + units.map(u => `<option ${u === selected ? 'selected' : ''}>${escapeHtml(u)}</option>`).join('');
+// ช่องหน่วย: เลือกจากรายการ หรือพิมพ์หน่วยเองถ้าไม่มีในตัวเลือก — หน่วยว่าง (เคสเก่า/รายการที่พิมพ์เอง) ต้องระบุก่อนบันทึก
+function enhanceUnitInput(input){
+  const wrap = document.createElement('div'); wrap.className = 'dsel unit-combo';
+  input.parentNode.insertBefore(wrap, input); wrap.appendChild(input);
+  const caret = document.createElement('span'); caret.className = 'dsel-caret'; caret.setAttribute('aria-hidden', 'true'); caret.textContent = '▾';
+  const menu = document.createElement('div'); menu.className = 'dsel-menu'; menu.style.display = 'none'; menu.setAttribute('role', 'listbox');
+  wrap.appendChild(caret); wrap.appendChild(menu);
+  let active = -1, shown = [];
+  const isOpen = () => menu.style.display !== 'none';
+  const close = () => { menu.style.display = 'none'; active = -1; };
+  const paint = () => {
+    [...menu.children].forEach((el, i) => el.classList.toggle('active', i === active));
+    const el = menu.children[active]; if (el) el.scrollIntoView({ block: 'nearest' });
+  };
+  const open = (filter) => {
+    const q = input.value.trim();
+    shown = filter && q ? ITEM_UNITS.filter(u => u.includes(q)) : ITEM_UNITS;
+    closeAllDropdownMenus(menu);
+    if (!shown.length) { close(); return; }   // ไม่มีในตัวเลือก = ใช้หน่วยที่พิมพ์
+    menu.innerHTML = shown.map((u, i) => `<div class="it-dd-item dsel-item${u === q ? ' sel' : ''}" data-i="${i}" role="option">${escapeHtml(u)}${u === q ? '<span class="dsel-tick">✓</span>' : ''}</div>`).join('');
+    menu.style.display = '';
+    placeDropdown(wrap, menu);
+    active = shown.indexOf(q); paint();
+  };
+  const choose = (i) => {
+    if (i < 0 || i >= shown.length) return;
+    input.value = shown[i];
+    input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true }));
+    close();
+  };
+  input.addEventListener('focus', () => { input.select(); open(false); });
+  input.addEventListener('click', () => { if (!isOpen()) open(false); });
+  input.addEventListener('input', () => open(true));
+  input.addEventListener('blur', close);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!isOpen()) { open(false); return; }
+      active = e.key === 'ArrowDown' ? Math.min(shown.length - 1, active + 1) : Math.max(0, active - 1); paint();
+    } else if (e.key === 'Enter') { e.preventDefault(); if (isOpen() && active >= 0) choose(active); else close(); }
+    else if (e.key === 'Escape' && isOpen()) { e.stopPropagation(); close(); }
+  });
+  menu.addEventListener('mousedown', (e) => { e.preventDefault(); });
+  menu.addEventListener('click', (e) => { e.stopPropagation(); const el = e.target.closest('.dsel-item'); if (el) choose(Number(el.dataset.i)); });
+  caret.addEventListener('mousedown', (e) => { e.preventDefault(); if (isOpen()) close(); else if (document.activeElement === input) open(false); else input.focus(); });
 }
 // รายการมาตรฐานทั้งหมดสำหรับค้นหา (ราคา/หน่วยตามหน้า "ข้อมูลทรัพย์สิน" ล่าสุด, ไม่รวมรายการที่ซ่อน)
 function getCatalogItems(){
@@ -4488,7 +4527,7 @@ async function saveFormRun(){
     return;
   }
   const noUnit = items.find(i => !i.unit);
-  if (noUnit) { showToast('กรุณาเลือกหน่วยของ "' + noUnit.name + '"'); return; }
+  if (noUnit) { showToast('กรุณาระบุหน่วยของ "' + noUnit.name + '"'); return; }
   const materialsTotal = items.reduce((s,i)=>s+(i.price||0),0);
   const oldRec = editingId ? records.find(r => r.id === editingId) : null;
   const totalPrice = (materialsTotal === 0 && oldRec && oldRec.totalPrice) ? oldRec.totalPrice : materialsTotal;
