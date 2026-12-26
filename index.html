@@ -4888,6 +4888,10 @@ function computeSeqMap(){
   });
   return map;
 }
+// ใหม่ → เก่า · วันเดียวกันให้เลขที่เคสมากกว่าอยู่ก่อน (ใช้ทั้งหน้ารายการและรายงานพิมพ์)
+function newestCaseFirst(seqMap){
+  return (a, b) => (b.dateIncident || '').localeCompare(a.dateIncident || '') || (seqMap[b.id] || 0) - (seqMap[a.id] || 0);
+}
 // สถานะคดี → สีของป้าย: แจ้งความเบื้องต้น=แดง / อยู่ระหว่างสอบสวน=ส้ม / จับกุมผู้ต้องหาได้=น้ำเงิน / ปิดคดี=เขียว
 function statusPill(status){
   if (!status) return `<span class="status-pill unknown">ไม่ระบุ</span>`;
@@ -4901,7 +4905,7 @@ function renderTable(){
 
   const fState = listFilterState();
   let rows = records.filter(r => recordMatchesList(r, fState, seqMap));
-  rows.sort((a,b) => (b.dateIncident||'').localeCompare(a.dateIncident||''));
+  rows.sort(newestCaseFirst(seqMap));
 
   const tbody = document.getElementById('tableBody');
   tbody.innerHTML = '';
@@ -6144,7 +6148,7 @@ function openPrintPicker(){
     title: 'รายงานงานโจรกรรม หมวดทางหลวงเชิงเนิน',
     foot: 'ข้อมูลจากระบบงานโจรกรรม หมวดทางหลวงเชิงเนิน — มูลค่าความเสียหายไม่รวมค่าแรง/ค่าเครื่องจักร',
     fileName: () => 'รายงานโจรกรรม_' + new Date().toLocaleDateString('sv-SE'),
-    rows: k => getListRecords(k).slice().sort((a, b) => (b.dateIncident || '').localeCompare(a.dateIncident || '')),
+    rows: k => getListRecords(k).slice().sort(newestCaseFirst(seqMap)),
     no: r => (r.fiscalYear || '') + '-' + (seqMap[r.id] || ''),
     legacy: k => runExport('pdf', k),
     tiles: rows => { const s = summarizeRows(rows); return [[s.total.toLocaleString('th-TH'), 'คดีทั้งหมด'], [formatMoney(s.value), 'มูลค่าความเสียหาย (บาท)'], [s.closed.toLocaleString('th-TH'), 'ปิดคดีแล้ว'], [s.open.toLocaleString('th-TH'), 'ยังไม่ปิดคดี'], [s.arrest.toLocaleString('th-TH'), 'รอสอบปากคำ']]; },
@@ -6621,7 +6625,7 @@ tbody tr.tot td{font-weight:700;background:#ecefe9;border-top:2px solid #123a5e}
 function exportPdf(rows, meta){
   meta = meta || { scope: 'all', filters: [] };
   // เรียงตามที่เห็นบนหน้าจอ (วันที่ล่าสุดก่อน)
-  const sorted = rows.slice().sort((a, b) => (b.dateIncident || '').localeCompare(a.dateIncident || ''));
+  const sorted = rows.slice().sort(newestCaseFirst(computeSeqMap()));
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
   iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
