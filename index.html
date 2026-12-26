@@ -166,6 +166,7 @@ h1,h2,h3,.display{font-family:'Kanit',sans-serif;font-weight:700}
 .g12{grid-template-columns:repeat(12,minmax(0,1fr))}
 .g12 .c2{grid-column:span 2}.g12 .c3{grid-column:span 3}.g12 .c4{grid-column:span 4}.g12 .c5{grid-column:span 5}.g12 .c6{grid-column:span 6}.g12 .c12{grid-column:span 12}
 @media(max-width:720px){.g12{grid-template-columns:repeat(2,minmax(0,1fr))}.g12 .c2,.g12 .c3{grid-column:span 1}.g12 .c4,.g12 .c5,.g12 .c6,.g12 .c12{grid-column:span 2}}
+@media(max-width:720px){.g12 .hwf{grid-column:span 2}}
 /* ส่งเอกสารถึงแขวง — แบบเดียวกับระบบชี้แนวเขต: การ์ดวันครบกำหนดเด่นทางซ้าย · ช่องกรอกทางขวา */
 .send-a{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:stretch}
 .send-hero{border-radius:14px;padding:16px;display:flex;flex-direction:column;justify-content:center;gap:4px;color:#fff;background:linear-gradient(135deg,#175f87,#08324c)}
@@ -1038,6 +1039,7 @@ tr.route-editable:hover td{background:var(--amber-glow)}
 .cd-ss{font-size:12.5px;line-height:1.25;color:var(--ink-mute);overflow-wrap:anywhere}
 .cd-st.ok .cd-ss{color:#1c7a4d}.cd-st.warn .cd-ss{color:#a85d00;font-weight:600}.cd-st.bad .cd-ss{color:#b3261e;font-weight:700}
 .cd-sn{font-size:11.5px;line-height:1.25;color:var(--ink-mute)}
+.cd-late{display:block;color:#a85d00;font-weight:600}.cd-rs{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
 .cd-age{flex:none;border-left:1px solid var(--line);padding-left:14px;display:flex;flex-direction:column;justify-content:center;min-width:100px}
 .cd-age span{font-size:12px;color:var(--ink-mute)}.cd-age b{font-family:'Kanit',sans-serif;font-size:20px;line-height:1.2}
 .cd-na{color:#9aa3ad;font-weight:400}.cd-nw{white-space:nowrap}
@@ -1335,7 +1337,7 @@ tr.route-editable:hover td{background:var(--amber-glow)}
       </div>
       <div class="fgrp">
       <div class="grid g12">
-        <div class="field c4">
+        <div class="field c3 hwf">
           <label>ทล. (สายทาง) <span class="req">*</span></label>
           <select id="f_highway"></select>
           <!-- ชื่อตอนแสดงอยู่ในรายการเลือกทล.แล้ว จึงไม่แสดงเป็นช่องแยก — เก็บเป็นช่องซ่อน (ตั้งอัตโนมัติจากทล.) -->
@@ -1346,7 +1348,11 @@ tr.route-editable:hover td{background:var(--amber-glow)}
           <input type="text" id="f_km" placeholder="เช่น 225+500">
           <span class="hint km-hint" id="kmHint"></span>
         </div>
-        <div class="field c3">
+        <div class="field c2">
+          <label>ถึง กม.</label>
+          <input type="text" id="f_kmEnd" placeholder="กรณีเป็นช่วง">
+        </div>
+        <div class="field c2">
           <label>ด้าน / ตำแหน่ง</label>
           <select id="f_side">
             <option value="">— เลือก —</option>
@@ -1509,6 +1515,7 @@ tr.route-editable:hover td{background:var(--amber-glow)}
         <div class="send-fields">
           <div class="field"><label>เลขที่หนังสือ (ส่งแขวง)</label><div class="ref-field" id="refField"><span class="ref-prefix" id="refPrefix">สทล.14 ขท.ระยอง.</span><input type="text" id="f_referenceNo"></div></div>
           <div class="field"><label>วันที่หนังสือ (ส่งแขวง)</label><input type="date" id="f_sentToDistrictDate"></div>
+          <div class="field wide" id="sentNoteWrap" style="display:none"><label>หมายเหตุส่งล่าช้า</label><input type="text" id="f_sentNote" maxlength="200" autocomplete="off"></div>
           <div class="field wide"><label>หมายเหตุ</label><input type="text" id="f_note"></div>
         </div>
       </div>
@@ -2136,6 +2143,19 @@ function formatKm(num){
   const m = Math.round(num - km * 1000);
   return km + '+' + String(m).padStart(3,'0');
 }
+/* กม. ของเคส: มี "ถึง กม." → แสดงช่วง "เริ่ม - สิ้นสุด" · ไม่มี → กม. เดียวตามเดิม */
+function kmSpan(r){
+  const a = formatKm(r.km), b = formatKm(r.kmEnd);
+  return a && b && a !== b ? a + ' - ' + b : a;
+}
+/* พิมพ์หรือวางเป็นช่วงในช่องแรก เช่น 52+790-54+600 → แยกลง 2 ช่องให้ (เดิม กม. สิ้นสุดหายโดยไม่เตือน) */
+function splitKmRange(){
+  const el = document.getElementById('f_km'), n = '(\\d+\\s*\\+\\s*\\d+(?:\\.\\d+)?)';
+  const m = el.value.match(new RegExp('^\\s*(?:กม\\.?\\s*)?' + n + '\\s*(?:-|–|—|ถึง)\\s*(?:กม\\.?\\s*)?' + n + '\\s*$'));
+  if (!m) return;
+  el.value = m[1].replace(/\s+/g, '');
+  document.getElementById('f_kmEnd').value = m[2].replace(/\s+/g, '');
+}
 function formatMoney(n){
   if (n === null || n === undefined || n === '' || isNaN(n)) return '-';
   return Number(n).toLocaleString('th-TH', {maximumFractionDigits: 2});
@@ -2184,7 +2204,7 @@ function showToast(msg){
 
 function showSaveSuccessModal(isEdit, rec){
   const root = document.getElementById('modalRoot');
-  const caseLine = [rec.highway ? ('ทล.' + rec.highway) : '', rec.km !== null && rec.km !== undefined ? ('กม.' + formatKm(rec.km)) : '', rec.dateIncident ? formatThaiDate(rec.dateIncident) : '']
+  const caseLine = [rec.highway ? ('ทล.' + rec.highway) : '', rec.km !== null && rec.km !== undefined ? ('กม.' + kmSpan(rec)) : '', rec.dateIncident ? formatThaiDate(rec.dateIncident) : '']
     .filter(Boolean).join(' · ');
   root.innerHTML = `
     <div class="success-modal-backdrop" id="successModalBackdrop">
@@ -2241,7 +2261,8 @@ function updateKmHint(){
   if (kmEl.dataset.ph0 === undefined) kmEl.dataset.ph0 = kmEl.getAttribute('placeholder') || '';
   if (!hw) { hint.textContent = ''; hint.classList.remove('warn'); kmEl.placeholder = kmEl.dataset.ph0; return; }
   const rangeText = kmRangesText(route);
-  if (kmVal !== null && route && !kmInRange(route, kmVal)) {
+  const endVal = parseKm(document.getElementById('f_kmEnd').value);
+  if (route && [kmVal, endVal].some(k => k !== null && !kmInRange(route, k))) {
     hint.textContent = 'กม.นี้อยู่นอกช่วงที่หมวดฯ ดูแล (' + rangeText + ') — ตรวจสอบอีกครั้ง';
     hint.classList.add('warn');
   } else {
@@ -3227,6 +3248,8 @@ function populateHighwaySelect(){
     updateKmHint();
   });
   document.getElementById('f_km').addEventListener('input', updateKmHint);
+  document.getElementById('f_km').addEventListener('change', () => { splitKmRange(); updateKmHint(); });
+  document.getElementById('f_kmEnd').addEventListener('input', updateKmHint);
 }
 function populateYearFilter(){
   const years = Array.from(new Set(records.map(r => r.fiscalYear).filter(Boolean))).sort((a,b)=>b-a);
@@ -3699,19 +3722,28 @@ function syncSentChip(){
   renderSendHero('แจ้งความ', document.getElementById('f_reportedDate').value, document.getElementById('f_sentToDistrictDate').value,
     document.getElementById('f_status').value === 'ปิดคดี' ? 'ปิดคดีแล้ว' : '');
 }
+/* ส่งแขวงช้ากว่ากำหนด = ถือว่าส่งแล้ว (เขียว) บอกจำนวนวันที่ช้า และใส่หมายเหตุได้ (ฟิลด์ sentNote) */
+function sentLateNote(late, note){
+  const n = String(note || '').trim();
+  return (late > 0 ? '<span class="cd-late cd-nw">ช้า ' + late + ' วันทำการ</span>' : '') + (n ? '<span class="cd-rs" title="' + escapeHtml(n) + '">' + escapeHtml(n) + '</span>' : '');
+}
+// ช่องหมายเหตุในฟอร์ม แสดงเมื่อส่งช้า หรือมีข้อความเดิมอยู่แล้ว
+function toggleSentNote(late){
+  document.getElementById('sentNoteWrap').style.display = (late > 0 || document.getElementById('f_sentNote').value.trim()) ? '' : 'none';
+}
 function renderSendHero(startLabel, start, sent, doneText){
   const box = document.getElementById('sendHero');
   const today = todayIso();
   let due = '';
   try { if (start && window.DRAFTS) due = DRAFTS.addWorkdays(start, SEND_LIMIT_DAYS); } catch (e) { due = ''; }
-  let cls = '', head = 'ครบกำหนดส่งแขวง', big = '', st = '', foot = '';
+  let cls = '', head = 'ครบกำหนดส่งแขวง', big = '', st = '', foot = '', lateDays = 0;
   if (!due) { cls = 'na'; head = 'ต้องส่งแขวงภายใน'; big = SEND_LIMIT_DAYS + '<span>วันทำการ</span>'; foot = 'นับจากวัน' + startLabel; }
   else {
     const p = formatThaiDate(due).split(' ');
     big = escapeHtml(p[0]) + '<span>' + escapeHtml(p.slice(1).join(' ')) + '</span>';
     if (sent) {
       const late = -DRAFTS.workLeft(sent, due);
-      if (late > 0) { cls = 'bad'; st = 'ส่งเกินกำหนด ' + late + ' วันทำการ'; } else { cls = 'ontime'; st = 'ส่งทันกำหนด'; }
+      cls = 'ontime'; st = late > 0 ? 'ส่งแล้ว · ช้า ' + late + ' วันทำการ' : 'ส่งทันกำหนด'; lateDays = Math.max(0, late);
       foot = 'ส่งแขวงเมื่อ ' + formatThaiDate(sent);
     } else {
       foot = 'นับ ' + SEND_LIMIT_DAYS + ' วันทำการจากวัน' + startLabel;
@@ -3725,6 +3757,7 @@ function renderSendHero(startLabel, start, sent, doneText){
   box.className = 'send-hero' + (cls ? ' ' + cls : '');
   box.innerHTML = `<small>${head}</small><div class="big${due ? ' due' : ''}">${big}</div>`
     + (st ? `<span class="sh-st">${escapeHtml(st)}</span>` : '') + `<small>${escapeHtml(foot)}</small>`;
+  toggleSentNote(lateDays);
   document.getElementById('sendSub').textContent = start ? startLabel + 'เมื่อ ' + formatThaiDate(start) : '';
 }
 ['f_sentToDistrictDate', 'f_reportedDate', 'f_status'].forEach(id => ['input','change'].forEach(ev => document.getElementById(id).addEventListener(ev, syncSentChip)));
@@ -3868,7 +3901,7 @@ function isDupConfirmed(r, dups){
   return [r].concat(dups).some(x => x.dupConfirmedNo && x.dupConfirmedNo === n);
 }
 function caseBrief(r){
-  return caseLabelOf(r) + ' (ทล.' + (r.highway || '-') + ' กม.' + (formatKm(r.km) || '-') + ' · ' + thaiDateFull(r.dateFound || r.dateIncident) + ')';
+  return caseLabelOf(r) + ' (ทล.' + (r.highway || '-') + ' กม.' + (kmSpan(r) || '-') + ' · ' + thaiDateFull(r.dateFound || r.dateIncident) + ')';
 }
 function assignLetterIncomplete(r){
   const no = String(r.assignLetterNo || '').trim();
@@ -4288,10 +4321,10 @@ function clearForm(){
   document.querySelector('.tab-btn[data-view="form"]').textContent = '＋ รายการใหม่';
   document.getElementById('btnClearForm').textContent = 'ยกเลิก';
   populateFiscalYearSelect();
-  ['f_dateFound','f_time','f_section','f_km','f_side','f_location',
+  ['f_dateFound','f_time','f_section','f_km','f_kmEnd','f_side','f_location',
    'f_policeStation','f_tambon','f_amphoe','f_changwat','f_moo',
    'f_reportLetterNo','f_reportedDate','f_policeOfficer','f_policePhone','f_suspectStatus','f_suspectName',
-   'f_closedDate','f_note','f_assignDate','f_assignedToName','f_assignedToPosition','f_assignedToPhone','f_sentToDistrictDate'
+   'f_closedDate','f_note','f_sentNote','f_assignDate','f_assignedToName','f_assignedToPosition','f_assignedToPhone','f_sentToDistrictDate'
   ].forEach(id => { document.getElementById(id).value = ''; });
   setReferenceNoField('');
   syncSentChip();
@@ -4336,6 +4369,7 @@ function loadRecordIntoForm(rec){
   document.getElementById('f_highway').value = rec.highway || '';
   document.getElementById('f_section').value = rec.section || highwaySection(rec.highway);
   document.getElementById('f_km').value = formatKm(rec.km);
+  document.getElementById('f_kmEnd').value = formatKm(rec.kmEnd);
   document.getElementById('f_side').value = rec.side || '';
   document.getElementById('f_location').value = rec.location || '';
   document.getElementById('f_policeStation').value = rec.policeStation || '';
@@ -4358,6 +4392,7 @@ function loadRecordIntoForm(rec){
   document.getElementById('f_status').value = rec.status || 'แจ้งความเบื้องต้น';
   document.getElementById('f_closedDate').value = rec.closedDate && /^\d{4}-\d{2}-\d{2}$/.test(rec.closedDate) ? rec.closedDate : '';
   document.getElementById('f_note').value = rec.note || '';
+  document.getElementById('f_sentNote').value = rec.sentNote || '';
   setReferenceNoField(rec.referenceNo);
   document.getElementById('f_sentToDistrictDate').value = /^\d{4}-\d{2}-\d{2}$/.test(rec.sentToDistrictDate || '') ? rec.sentToDistrictDate : '';
   syncSentChip();
@@ -4438,7 +4473,7 @@ function sameCaseReason(a, b){
 }
 function sameCaseBrief(r){
   const items = (r.items || []).map(i => i.name).filter(Boolean);
-  return ['ทล.' + (r.highway || '-') + ' กม.' + (formatKm(r.km) || '-'), dupDate(r.dateFound || r.dateIncident),
+  return ['ทล.' + (r.highway || '-') + ' กม.' + (kmSpan(r) || '-'), dupDate(r.dateFound || r.dateIncident),
     items.length ? items[0] + (items.length > 1 ? ' และอื่นๆ' : '') : ''].filter(Boolean).join(' · ');
 }
 function findSameCases(rec){
@@ -4490,12 +4525,18 @@ async function saveFormRun(){
   // บันทึกค่าเดียวกันลงทั้ง dateIncident/dateFound เพื่อให้ปีงบ/การเรียงลำดับ/รายงานเดิมที่อ้างอิง dateIncident ยังทำงานได้ปกติ
   const dateIncident = dateFound;
   const highway = document.getElementById('f_highway').value;
+  splitKmRange();
   const kmText = document.getElementById('f_km').value;
   const km = parseKm(kmText);
 
   if (!dateFound) { showToast('กรุณากรอกวันที่ตรวจพบ'); return; }
   if (!highway) { showToast('กรุณาเลือกทางหลวง (ทล.)'); return; }
   if (km === null) { showToast('กรุณากรอก กม. ให้ถูกรูปแบบ เช่น 225+500'); return; }
+  const kmEndText = document.getElementById('f_kmEnd').value.trim();
+  let kmEnd = kmEndText ? parseKm(kmEndText) : null;
+  if (kmEndText && kmEnd === null) { showToast('ช่อง "ถึง กม." ไม่ถูกรูปแบบ เช่น 226+100'); document.getElementById('f_kmEnd').focus(); return; }
+  if (kmEnd !== null && kmEnd < km) { showToast('"ถึง กม." ต้องไม่น้อยกว่า กม. ที่เกิดเหตุ'); document.getElementById('f_kmEnd').focus(); return; }
+  if (kmEnd === km) kmEnd = null;
   if (!TIME24.ok(document.getElementById('f_time'))) { showToast('เวลาไม่ถูกต้อง เช่น 00.30'); document.getElementById('f_time').focus(); return; }
   if (!recorderName) {
     openRecorderModal(() => saveForm());
@@ -4545,7 +4586,7 @@ async function saveFormRun(){
     dateFound,
     time: TIME24.store(document.getElementById('f_time').value, ':'),
     highway, section: document.getElementById('f_section').value,
-    km, side: document.getElementById('f_side').value,
+    km, kmEnd, side: document.getElementById('f_side').value,
     location: document.getElementById('f_location').value.trim(),
     policeStation: document.getElementById('f_policeStation').value.trim(),
     tambon: document.getElementById('f_tambon').value.trim(),
@@ -4565,6 +4606,7 @@ async function saveFormRun(){
     totalPrice: isNaN(totalPrice) ? null : totalPrice,
     status, closedDate,
     note: document.getElementById('f_note').value.trim(),
+    sentNote: document.getElementById('f_sentNote').value.trim(),
     referenceNo: getReferenceNoField(),
     sentToDistrictDate: document.getElementById('f_sentToDistrictDate').value,
     interrogations: collectInterrogations(),
@@ -4871,7 +4913,7 @@ function renderTable(){
     tr.style.cursor = 'pointer';
     tr.innerHTML = `
       <td class="case-cell nowrap-cell"><b>${formatThaiDate(r.dateIncident)}</b>${dqBadgeHtml(r)}<span class="c-sub">${r.fiscalYear || ''}-${seqMap[r.id] || ''}</span></td>
-      <td class="hw-cell nowrap-cell">ทล.${escapeHtml(r.highway)} · กม.${escapeHtml(formatKm(r.km))}<span class="c-sub">${escapeHtml(r.section)}</span>${r.location ? `<span class="c-sub">${escapeHtml(r.location)}</span>` : ''}</td>
+      <td class="hw-cell nowrap-cell">ทล.${escapeHtml(r.highway)} · กม.${escapeHtml(kmSpan(r))}<span class="c-sub">${escapeHtml(r.section)}</span>${r.location ? `<span class="c-sub">${escapeHtml(r.location)}</span>` : ''}</td>
       <td class="nowrap-cell violator-cell">${escapeHtml(r.policeStation || '-')}${policeCaseNo(r) ? `<span class="c-sub mono">${escapeHtml(policeCaseNo(r))}</span>` : ''}</td>
       <td class="items-cell">${itemsSummaryHtml(r)}</td>
       <td class="mono nowrap-cell money-cell">${formatMoney(r.totalPrice)}</td>
@@ -4964,7 +5006,7 @@ async function openTrashModal(){
   listEl.innerHTML = items.map(r => `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)">
       <div>
-        <div><b>ทล.${escapeHtml(r.highway || '-')}</b> กม.${escapeHtml(formatKm(r.km) || '-')} — ${escapeHtml(policeCaseNo(r) || 'ไม่ระบุเลขรับแจ้งความ')}</div>
+        <div><b>ทล.${escapeHtml(r.highway || '-')}</b> กม.${escapeHtml(kmSpan(r) || '-')} — ${escapeHtml(policeCaseNo(r) || 'ไม่ระบุเลขรับแจ้งความ')}</div>
         <div class="hint">ลบโดย ${escapeHtml(r.deletedBy || '-')} เมื่อ ${escapeHtml(normalizeDateStr(r.deletedAt) || String(r.deletedAt || '-'))}</div>
       </div>
       <div style="display:flex;gap:8px;flex-shrink:0">
@@ -5405,7 +5447,8 @@ function openCaseDetailModal(id){
   const sd = s => '<span class="cd-nw">' + escapeHtml(formatThaiDate(s)) + '</span>';
   let docCls = 'n', docSub = repStr ? 'ยังไม่ระบุวันส่ง' : 'ยังไม่ระบุวันแจ้งความ', docNote = '';
   if (sentStr) {
-    docCls = 'ok'; docSub = sd(sentStr);
+    docCls = 'ok'; docSub = 'ส่งแล้ว ' + sd(sentStr);
+    docNote = sentLateNote(wd && repStr ? -wd.workLeft(sentStr, wd.addWorkdays(repStr, 10)) : 0, rec.sentNote);
   } else if (isClosed) {
     docSub = 'ไม่ได้บันทึกวันส่ง';
   } else if (wd && repStr) {
@@ -5455,7 +5498,7 @@ function openCaseDetailModal(id){
           <div class="cd-cells">
             <div class="cd-cell"><span class="cd-k">ทางหลวงหมายเลข</span><span class="cd-v">ทล.${escapeHtml(rec.highway)}</span></div>
             <div class="cd-cell cd-grow"><span class="cd-k">ตอน</span><span class="cd-v">${escapeHtml(rec.section)}</span></div>
-            <div class="cd-cell"><span class="cd-k">กิโลเมตร</span><span class="cd-v">กม.${escapeHtml(formatKm(rec.km))}</span></div>${rec.side ? '<div class="cd-cell"><span class="cd-k">ด้าน</span><span class="cd-v">' + escapeHtml(String(rec.side).trim().split(/\s+/)[0]) + (String(rec.side).trim().split(/\s+/).length > 1 ? ' <span class="cd-v-sub">' + escapeHtml(String(rec.side).trim().split(/\s+/).slice(1).join(' ')) + '</span>' : '') + '</span></div>' : ''}
+            <div class="cd-cell"><span class="cd-k">กิโลเมตร</span><span class="cd-v">กม.${escapeHtml(kmSpan(rec))}</span></div>${rec.side ? '<div class="cd-cell"><span class="cd-k">ด้าน</span><span class="cd-v">' + escapeHtml(String(rec.side).trim().split(/\s+/)[0]) + (String(rec.side).trim().split(/\s+/).length > 1 ? ' <span class="cd-v-sub">' + escapeHtml(String(rec.side).trim().split(/\s+/).slice(1).join(' ')) + '</span>' : '') + '</span></div>' : ''}
           </div>
         </div>
         <div class="modal-body">
@@ -5487,6 +5530,7 @@ function openCaseDetailModal(id){
               <div class="cd-card"><div class="cd-sec">หมายเหตุ</div>
                 <dl class="cd-dl">
                   ${rec.referenceNo ? `<dt>หนังสือส่งแขวง</dt><dd style="font-size:13px">${escapeHtml(rec.referenceNo)}</dd>` : ""}
+                  ${rec.sentNote ? `<dt>หมายเหตุส่งล่าช้า</dt><dd>${escapeHtml(rec.sentNote)}</dd>` : ''}
                   ${rec.note ? `<dt>หมายเหตุ</dt><dd>${escapeHtml(rec.note)}</dd>` : ''}
                   <dt>ผู้บันทึก</dt><dd>${cdVal(rec.recordedBy)}</dd>
                 </dl></div>
@@ -5696,7 +5740,7 @@ function renderFollowUp(){
 
   const rowsHtml = listSource.slice(0, 5).map(({ r, age }) => `
     <div class="follow-row" data-id="${escapeHtml(r.id)}">
-      <div class="f-main"><b>ทล.${escapeHtml(String(r.highway))} กม.${escapeHtml(formatKm(r.km))}</b>${r.policeStation ? ' <span style="color:var(--ink-mute)">· ' + escapeHtml(r.policeStation) + '</span>' : ''}
+      <div class="f-main"><b>ทล.${escapeHtml(String(r.highway))} กม.${escapeHtml(kmSpan(r))}</b>${r.policeStation ? ' <span style="color:var(--ink-mute)">· ' + escapeHtml(r.policeStation) + '</span>' : ''}
         <div class="f-sub">${escapeHtml(r.status || 'ไม่ระบุสถานะ')} · ${r.suspectStatus === 'พบ' ? 'พบผู้ต้องสงสัย' : (r.suspectStatus === 'ไม่พบ' ? 'ไม่พบผู้ต้องสงสัย' : 'ยังไม่ระบุผู้ต้องสงสัย')}</div></div>
       <div class="f-right"><b class="mono">${formatMoney(r.totalPrice || 0)}</b> <span class="f-unit">บาท</span><span class="age-pill ${age > 60 ? 'bad' : age > 30 ? 'warn' : ''}">ค้าง ${age} วัน</span></div>
     </div>`).join('');
@@ -6049,7 +6093,7 @@ function recordMatchesList(r, f, seqMap){
   if (f.q) {
     const dateText = formatThaiDate(r.dateIncident) + ' ' + (r.dateIncident || '');
     const label = (r.fiscalYear || '') + '-' + (seqMap[r.id] || '');
-    const kmText = formatKm(r.km);
+    const kmText = kmSpan(r);
     const hay = [r.caseNo, r.reportLetterNo, r.referenceNo, r.policeStation, r.suspectName, r.policeOfficer, r.section, r.location, r.tambon, r.amphoe, r.note, dateText, label, kmText, (r.items || []).map(i => i && i.name).join(' ')].join(' ').toLowerCase();
     if (!hay.includes(f.q)) return false;
   }
@@ -6111,7 +6155,7 @@ function openPrintPicker(){
         { k: 'time', label: 'เวลา', w: 13, hd: 1, a: 'c', pre: 'เวลา ', get: r => TIME24.show(r.time || '') },
         { k: 'hw', label: 'ทล.', w: 12, t: 1, hd: 1, a: 'c', pre: 'ทล.', get: r => r.highway },
         { k: 'section', label: 'ตอน', w: 28, t: 1, hd: 1, get: r => r.section },
-        { k: 'km', label: 'กม.', w: 17, t: 1, hd: 1, a: 'c', pre: 'กม.', get: r => formatKm(r.km) },
+        { k: 'km', label: 'กม.', w: 20, t: 1, hd: 1, a: 'c', pre: 'กม.', get: r => kmSpan(r) },
         { k: 'side', label: 'ด้าน', w: 16, hd: 1, get: r => r.side },
         { k: 'location', label: 'บริเวณ', w: 30, t: 1, get: r => r.location },
         { k: 'moo', label: 'หมู่ที่', w: 13, a: 'c', get: r => r.moo },
@@ -6319,7 +6363,7 @@ function buildCasesSheet(wb, rows, seqMap){
     ['เวลา', 0, 8, 'text', r => TIME24.show(r.time || '')],
     ['ทล.', 0, 7, 'text', r => String(r.highway || '')],
     ['ตอน', 0, 24, 'text', r => r.section || ''],
-    ['กม.', 0, 10, 'text', r => formatKm(r.km)],
+    ['กม.', 0, 18, 'text', r => kmSpan(r)],
     ['ด้าน', 0, 10, 'text', r => r.side || ''],
     ['บริเวณที่ถูกโจรกรรม', 0, 26, 'text', r => r.location || ''],
     ['สภ.', 1, 16, 'text', r => r.policeStation || ''],
@@ -6420,7 +6464,7 @@ function buildCasesSheet(wb, rows, seqMap){
 
 function buildItemsSheet(wb, rows, seqMap){
   const ws = wb.addWorksheet('รายการทรัพย์สิน');
-  const H = [['เลขที่เคส', 11], ['วันที่เกิดเหตุ', 13], ['ทล.', 7], ['ตอน', 24], ['กม.', 10], ['รายการทรัพย์สินที่ถูกขโมย', 52], ['จำนวน', 9], ['หน่วย', 9], ['ราคา/หน่วย (บาท)', 16], ['เป็นเงิน (บาท)', 16], ['ที่มาของราคา', 34]];
+  const H = [['เลขที่เคส', 11], ['วันที่เกิดเหตุ', 13], ['ทล.', 7], ['ตอน', 24], ['กม.', 18], ['รายการทรัพย์สินที่ถูกขโมย', 52], ['จำนวน', 9], ['หน่วย', 9], ['ราคา/หน่วย (บาท)', 16], ['เป็นเงิน (บาท)', 16], ['ที่มาของราคา', 34]];
   ws.columns = H.map(h => ({ width: h[1] }));
   H.forEach((h, i) => {
     const cell = ws.getCell(1, i + 1);
@@ -6449,7 +6493,7 @@ function buildItemsSheet(wb, rows, seqMap){
         if (match) { unitPrice = match.price; if (hasQty) lineTotal = qtyNum * unitPrice; source = 'ราคากลางล่าสุด: ' + match.matchedName; }
         else source = 'ไม่พบราคา';
       }
-      const vals = [(r.fiscalYear || '') + '-' + (seqMap[r.id] || ''), xlDate(r.dateIncident), String(r.highway || ''), r.section || '', formatKm(r.km),
+      const vals = [(r.fiscalYear || '') + '-' + (seqMap[r.id] || ''), xlDate(r.dateIncident), String(r.highway || ''), r.section || '', kmSpan(r),
         item.name || '', hasQty ? qtyNum : (item.qty || null), item.unit || '', unitPrice, lineTotal, source];
       vals.forEach((v, i) => {
         const cell = ws.getCell(n, i + 1);
@@ -6512,7 +6556,7 @@ function buildReportHtml(rows, meta){
       <td class="c">${th((r.fiscalYear || '') + '-' + (seqMap[r.id] || ''))}</td>
       <td class="c nw">${th(formatThaiDate(r.dateIncident))}</td>
       <td>ทล.${th(r.highway)}<div class="sub">${th(r.section)}</div></td>
-      <td class="c nw">${th(formatKm(r.km))}</td>
+      <td class="c nw">${th(kmSpan(r)).replace(' - ', ' -<br>')}</td>
       <td>${th(r.policeStation || '-')}${r.location ? `<div class="sub">${th(r.location)}</div>` : ''}</td>
       <td class="nw">${th(policeCaseNo(r) || '-')}</td>
       <td class="r nw">${th(formatMoney(m.total))}</td>
