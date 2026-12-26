@@ -33,7 +33,7 @@
 <script src="https://choengnoen.github.io/choengnoen-Hub/master-client.js"></script>
 <script src="firebase-layer.js"></script>
 <script src="time-input.js?v=20261208"></script>
-<script src="drafts.js?v=20261226"></script>
+<script src="drafts.js?v=20261226b"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@600;700&family=Sarabun:wght@400;500;600;700&display=swap');
 
@@ -4837,6 +4837,7 @@ function prefillFormFromDraft(p){
   document.getElementById('f_highway').value = p.highway || '';
   document.getElementById('f_section').value = highwaySection(p.highway);
   document.getElementById('f_km').value = formatKm(p.km);
+  document.getElementById('f_kmEnd').value = formatKm(p.kmEnd);
   updateKmHint();
   updateZoneFields();
   try { refreshFormChecks(); } catch (e) { /* ข้าม */ }
